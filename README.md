@@ -1,80 +1,48 @@
-# SmartPaisa AI — Production Launch 1.0
+# SmartPaisa — Personal Finance Manager v2
 
-This is a real multi-user application. It contains no demo accounts, seeded transactions, sample balances or browser-local financial storage.
+AI features have been removed. This version is a simple multi-user monthly income and expense manager using INR.
 
-## Included features
-- Public account registration, login, logout and password reset
-- Private user-specific transactions (create, edit, delete)
-- Monthly budget management
-- Saving goals with progress editing
-- Dashboard, category breakdown and spending insights
-- Authenticated AI assistant that reads the signed-in user's financial records server-side
-- Supabase Row Level Security (RLS)
+## What it does
+- Email/password registration, login, logout and password reset
+- First-time **Get Your Analysis** form after registration/login
+- Records monthly salary and monthly expenses: Grocery, Bills, Entertainment, Fuel/Transport, Kids, Family, Education, Healthcare and Other
+- Calculates total expenses and remaining monthly money automatically
+- Displays five practical, general savings ideas according to the remaining amount (starting at ₹5,000)
+- Lets each user edit salary and all expense amounts whenever income or costs change
+- Saves each user's profile in Supabase with Row Level Security
 - Responsive white-and-blue interface
-- INR formatting
 
-## 1. Create Supabase project
-1. Create a project at https://supabase.com.
-2. Open **SQL Editor**.
-3. Paste and run the complete `supabase.sql` file.
-4. Open **Project Settings → API** (or API Keys).
-5. Copy the Project URL and publishable/anon key.
-6. Keep the `service_role` / secret key private. It belongs only in Render environment variables.
+No AI assistant, AI API key, demo account, sample balance, bank connection or payment movement is included.
 
-## 2. Configure Supabase Auth
-1. Open **Authentication → URL Configuration**.
-2. Set Site URL to your deployed Render URL, e.g. `https://your-app.onrender.com`.
-3. Add that URL to Redirect URLs.
-4. In **Authentication → Providers → Email**, enable email signup.
-5. For production, configure an SMTP provider and test confirmation and password-reset emails.
-6. If email confirmation is enabled, users must confirm their email before logging in. This is recommended.
+## 1. Supabase setup
+1. Create/open your Supabase project.
+2. Open **SQL Editor** and run the complete `supabase.sql` file.
+3. In **Project Settings → API / API Keys**, copy the Project URL and anon/publishable key.
+4. In **Authentication → URL Configuration**, set Site URL to your deployed Render URL and add it to Redirect URLs.
+5. Keep email confirmation enabled if you want users to verify their email. Configure a trusted SMTP provider before public launch for reliable email delivery.
 
-## 3. Upload to GitHub
-Upload all project files and folders, including:
-- `server.js`
-- `package.json`
-- `.env.example`
-- `supabase.sql`
-- `README.md`
-- `public/index.html`
-- `public/styles.css`
-- `public/app.js`
+## 2. GitHub upload
+Upload all files and folders in this project, including `server.js`, `package.json`, `.env.example`, `supabase.sql`, `README.md`, and the `public` folder.
+Do not upload real secret keys or a `.env` file.
 
-Do not upload a real `.env` file or API keys.
+## 3. Render deployment
+Create a Render Web Service connected to the GitHub repository:
+- Build command: `npm install`
+- Start command: `npm start`
 
-## 4. Deploy on Render
-1. Create a **Web Service** and connect your GitHub repository.
-2. Runtime: Node.
-3. Build command: `npm install`
-4. Start command: `npm start`
-5. Add these Environment Variables:
-   - `SUPABASE_URL` = your Supabase project URL
-   - `SUPABASE_ANON_KEY` = your Supabase anon/publishable key
-   - `SUPABASE_SERVICE_ROLE_KEY` = your Supabase service-role/secret key
-   - `OPENAI_API_KEY` = your AI provider key (required for live AI)
-   - `OPENAI_MODEL` = `gpt-4.1-mini` (optional; default is this)
-6. Deploy and open the Render URL.
+Add these environment variables in Render:
+- `SUPABASE_URL` = Supabase project URL
+- `SUPABASE_ANON_KEY` = Supabase anon/publishable key
 
-## 5. Test launch
-- Register a new account.
-- Confirm email if confirmation is enabled.
-- Log in and verify that the dashboard starts empty.
-- Add an income transaction and an expense.
-- Edit and delete a transaction.
-- Set the current month's budget.
-- Create and update a saving goal.
-- Test password reset.
-- Test the AI assistant after adding `OPENAI_API_KEY`.
+No OpenAI key or Supabase service-role key is required by this version. Never put a service-role key in browser code or GitHub.
 
-## Security notes
-- The browser receives only the Supabase anon/publishable key. This key is designed for use with RLS.
-- The Supabase service-role key is used only by the Node server for the AI context query. It bypasses RLS and must never be exposed to the browser, committed to GitHub, or shared.
-- The AI route verifies the user's Supabase access token before reading records and fetches only that user's data.
-- RLS policies enforce ownership for normal database operations.
-- Use HTTPS hosting, strong passwords, email confirmation, and a trusted SMTP provider.
-- Do not collect bank login credentials, card numbers, PINs or OTPs.
-- AI guidance is educational and not professional financial, investment, tax or lending advice.
-- This application does not connect to banks or move money.
+## 4. Test before sharing publicly
+1. Register with a test email and verify it if confirmation is enabled.
+2. Log in. If the account has no finance profile, the Get Your Analysis form opens.
+3. Enter salary and monthly category expenses, then save.
+4. Check the dashboard calculations and the five savings suggestions.
+5. Use Edit salary & expenses and confirm the changes persist after logout/login.
+6. Test password reset and email confirmation.
 
-## Important production checklist
-Before a public launch to real users, also configure Supabase backups, monitor Render logs, set AI provider usage limits, publish a privacy policy and terms, and review applicable Indian privacy and consumer-protection requirements. This project is a working application foundation, not a legal or security certification.
+## Notes
+The remaining amount is a calculation from the monthly estimates entered by the user, not a live bank balance. Savings ideas are general budgeting education, not personalised investment, tax, lending or financial advice. Users should discuss financial products with a qualified professional and trusted adult. This application does not connect to banks or move money. Review privacy requirements, backups, authentication email delivery and security before public launch.
