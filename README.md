@@ -1,44 +1,80 @@
-# SmartPaisa AI
+# SmartPaisa AI — Production Launch 1.0
 
-A responsive, no-login personal money manager built for an educational exhibition.
+This is a real multi-user application. It contains no demo accounts, seeded transactions, sample balances or browser-local financial storage.
 
-## Features
-- Dashboard for income, expenses, balance and savings rate
-- Add income and expense transactions
-- Category-based expense analysis
-- Monthly budget tracker
-- Savings goals
-- AI Money Assistant with a useful offline fallback
-- Browser local storage (data stays on the same browser/device)
-- INR formatting throughout
+## Included features
+- Public account registration, login, logout and password reset
+- Private user-specific transactions (create, edit, delete)
+- Monthly budget management
+- Saving goals with progress editing
+- Dashboard, category breakdown and spending insights
+- Authenticated AI assistant that reads the signed-in user's financial records server-side
+- Supabase Row Level Security (RLS)
+- Responsive white-and-blue interface
+- INR formatting
 
-## Run locally
-1. Install Node.js 18 or newer.
-2. Open this project folder in a terminal.
-3. Run `npm install`.
-4. Run `npm start`.
-5. Open `http://localhost:3000`.
+## 1. Create Supabase project
+1. Create a project at https://supabase.com.
+2. Open **SQL Editor**.
+3. Paste and run the complete `supabase.sql` file.
+4. Open **Project Settings → API** (or API Keys).
+5. Copy the Project URL and publishable/anon key.
+6. Keep the `service_role` / secret key private. It belongs only in Render environment variables.
 
-## Deploy on Render
-1. Upload this project to a GitHub repository.
-2. In Render, create a **Web Service** and connect the repository.
+## 2. Configure Supabase Auth
+1. Open **Authentication → URL Configuration**.
+2. Set Site URL to your deployed Render URL, e.g. `https://your-app.onrender.com`.
+3. Add that URL to Redirect URLs.
+4. In **Authentication → Providers → Email**, enable email signup.
+5. For production, configure an SMTP provider and test confirmation and password-reset emails.
+6. If email confirmation is enabled, users must confirm their email before logging in. This is recommended.
+
+## 3. Upload to GitHub
+Upload all project files and folders, including:
+- `server.js`
+- `package.json`
+- `.env.example`
+- `supabase.sql`
+- `README.md`
+- `public/index.html`
+- `public/styles.css`
+- `public/app.js`
+
+Do not upload a real `.env` file or API keys.
+
+## 4. Deploy on Render
+1. Create a **Web Service** and connect your GitHub repository.
+2. Runtime: Node.
 3. Build command: `npm install`
 4. Start command: `npm start`
-5. Choose a free/appropriate instance according to Render's current plans.
-6. Deploy. Render provides the public URL.
+5. Add these Environment Variables:
+   - `SUPABASE_URL` = your Supabase project URL
+   - `SUPABASE_ANON_KEY` = your Supabase anon/publishable key
+   - `SUPABASE_SERVICE_ROLE_KEY` = your Supabase service-role/secret key
+   - `OPENAI_API_KEY` = your AI provider key (required for live AI)
+   - `OPENAI_MODEL` = `gpt-4.1-mini` (optional; default is this)
+6. Deploy and open the Render URL.
 
-## Enable real AI
-The app works without an AI key using its offline assistant. To enable live AI:
-1. Create an API key with your chosen AI provider.
-2. In Render → your service → Environment, add `OPENAI_API_KEY`.
-3. Optionally add `OPENAI_MODEL` (default: `gpt-4.1-mini`).
-4. Save and redeploy.
+## 5. Test launch
+- Register a new account.
+- Confirm email if confirmation is enabled.
+- Log in and verify that the dashboard starts empty.
+- Add an income transaction and an expense.
+- Edit and delete a transaction.
+- Set the current month's budget.
+- Create and update a saving goal.
+- Test password reset.
+- Test the AI assistant after adding `OPENAI_API_KEY`.
 
-Keep the key only in hosting environment variables. Never share it or commit it to GitHub. API usage may incur charges; set a usage limit with the provider.
+## Security notes
+- The browser receives only the Supabase anon/publishable key. This key is designed for use with RLS.
+- The Supabase service-role key is used only by the Node server for the AI context query. It bypasses RLS and must never be exposed to the browser, committed to GitHub, or shared.
+- The AI route verifies the user's Supabase access token before reading records and fetches only that user's data.
+- RLS policies enforce ownership for normal database operations.
+- Use HTTPS hosting, strong passwords, email confirmation, and a trusted SMTP provider.
+- Do not collect bank login credentials, card numbers, PINs or OTPs.
+- AI guidance is educational and not professional financial, investment, tax or lending advice.
+- This application does not connect to banks or move money.
 
-## Privacy and limitations
-- No account or cloud sync is included.
-- Transactions and goals are saved in the browser's local storage on that device/browser.
-- Clearing browser data or using another device/browser can remove or hide the saved demo data.
-- Do not enter bank credentials, card details, OTPs, account numbers or other sensitive information.
-- This is an educational budgeting tool, not a bank, payment app or professional financial adviser.
+## Important production checklist
+Before a public launch to real users, also configure Supabase backups, monitor Render logs, set AI provider usage limits, publish a privacy policy and terms, and review applicable Indian privacy and consumer-protection requirements. This project is a working application foundation, not a legal or security certification.

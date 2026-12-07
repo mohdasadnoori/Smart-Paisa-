@@ -1,15 +1,12 @@
 {
-  "name": "smartpaisa-ai",
+  "name": "smartpaisa-ai-launch",
   "version": "1.0.0",
   "private": true,
-  "description": "SmartPaisa AI - personal money management exhibition project",
-  "scripts": {
-    "start": "node server.js"
-  },
+  "description": "SmartPaisa AI production-ready personal finance application",
+  "scripts": { "start": "node server.js" },
   "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
     "express": "^4.21.2"
   },
-  "engines": {
-    "node": ">=18"
-  }
+  "engines": { "node": ">=18" }
 }
