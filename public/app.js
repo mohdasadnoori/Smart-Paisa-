@@ -1,164 +1,233 @@
-const KEY = "smartpaisa_v1";
-const COLORS = ["#3975e8","#25a77a","#efa64c","#9076dc","#e47c8c","#55b7c6","#8292a8","#c0a15b"];
+let supabaseClient, session, user, transactions = [], goals = [], currentBudget = null, authMode = "login";
+const $ = id => document.getElementById(id);
 const money = n => "₹" + Number(n || 0).toLocaleString("en-IN",{maximumFractionDigits:2});
 const today = () => new Date().toISOString().slice(0,10);
-const monthKey = d => String(d || "").slice(0,7);
-const seed = {
-  budget: 10000,
-  transactions: [
-    {id:1,title:"Monthly allowance",amount:8000,type:"income",category:"Other",date:today()},
-    {id:2,title:"Groceries",amount:1250,type:"expense",category:"Food",date:today()},
-    {id:3,title:"Bus pass",amount:450,type:"expense",category:"Transport",date:today()},
-    {id:4,title:"Study materials",amount:700,type:"expense",category:"Education",date:today()},
-    {id:5,title:"Freelance design",amount:1500,type:"income",category:"Other",date:today()},
-    {id:6,title:"Mobile recharge",amount:299,type:"expense",category:"Bills",date:today()}
-  ],
-  goals:[{id:101,name:"New bicycle",target:6000,saved:1800},{id:102,name:"Learning course",target:3000,saved:900}]
-};
-let state = loadState();
-function loadState(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&Array.isArray(v.transactions)?v:structuredClone(seed)}catch{return structuredClone(seed)}}
-function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+const monthStart = () => today().slice(0,7) + "-01";
+const palette = ["#3975e8","#25a77a","#efa64c","#9076dc","#e47c8c","#55b7c6","#8292a8","#c0a15b"];
+const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2400)}
+function showMessage(msg,success=false){$("authMessage").textContent=msg;$("authMessage").className="message"+(success?" success":"")}
+function setAuthMode(mode){
+  authMode=mode;
+  document.querySelectorAll(".auth-tab").forEach(b=>b.classList.toggle("active",b.dataset.auth===mode));
+  $("nameWrap").classList.toggle("hidden",mode!=="signup");
+  $("authTitle").textContent=mode==="signup"?"Create your personal account.":"Manage your money with clarity.";
+  $("authSubtitle").textContent=mode==="signup"?"Create an account to keep your financial records private and synced.":"Sign in to access your personal financial workspace.";
+  $("authSubmit").textContent=mode==="signup"?"Create account":"Log in";
+  $("forgotPassword").classList.toggle("hidden",mode!=="login");
+  $("authPassword").autocomplete=mode==="signup"?"new-password":"current-password";
+  showMessage("");
+}
+document.querySelectorAll(".auth-tab").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.auth)));
+
+async function boot(){
+  try{
+    const cfgRes=await fetch("/api/config",{cache:"no-store"});
+    if(!cfgRes.ok)throw new Error("Server configuration unavailable.");
+    const cfg=await cfgRes.json();
+    if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)throw new Error("Supabase configuration is incomplete.");
+    supabaseClient=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    const {data,error}=await supabaseClient.auth.getSession();
+    if(error)throw error;
+    session=data.session;
+    if(session){user=session.user;await enterApp()}else showAuth();
+    supabaseClient.auth.onAuthStateChange(async(_event,newSession)=>{
+      session=newSession;user=newSession?.user||null;
+      if(user)await enterApp();else showAuth();
+    });
+  }catch(err){$("loadingScreen").innerHTML=`<strong>SmartPaisa AI</strong><span>${escapeHtml(err.message)} Check your hosting environment settings.</span>`}
+}
+function showAuth(){$("loadingScreen").classList.add("hidden");$("appShell").classList.add("hidden");$("authScreen").classList.remove("hidden");}
+async function enterApp(){
+  $("loadingScreen").classList.add("hidden");$("authScreen").classList.add("hidden");$("appShell").classList.remove("hidden");
+  const email=user.email||"";
+  const name=user.user_metadata?.full_name||email.split("@")[0]||"Account";
+  $("profileName").textContent=name;$("profileEmail").textContent=email;
+  const initials=name.split(/[ ._-]/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join("")||"SP";
+  $("profileInitials").textContent=initials;$("topInitials").textContent=initials;
+  await loadAll();
+}
+async function authSubmit(e){
+  e.preventDefault();showMessage("");const email=$("authEmail").value.trim(),password=$("authPassword").value;
+  $("authSubmit").disabled=true;
+  try{
+    if(authMode==="signup"){
+      const fullName=$("fullName").value.trim();
+      if(!fullName)throw new Error("Please enter your name.");
+      const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:fullName}}});
+      if(error)throw error;
+      if(data.session){user=data.user;session=data.session;await enterApp()}
+      else showMessage("Account created. Check your email to confirm your address, then log in.",true);
+    }else{
+      const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+      if(error)throw error;user=data.user;session=data.session;await enterApp();
+    }
+  }catch(err){showMessage(err.message||"Unable to continue. Please try again.")}
+  finally{$("authSubmit").disabled=false}
+}
+$("authForm").addEventListener("submit",authSubmit);
+$("forgotPassword").addEventListener("click",async()=>{
+  const email=$("authEmail").value.trim();if(!email)return showMessage("Enter your email address first.");
+  const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+  showMessage(error?error.message:"If an account exists for this address, a password-reset email has been sent.",!error);
+});
+$("logoutBtn").addEventListener("click",async()=>{await supabaseClient.auth.signOut();showAuth()});
+
+async function dbQuery(promise){const {data,error}=await promise;if(error)throw error;return data}
+async function loadAll(){
+  try{
+    const [tx,gs,bs]=await Promise.all([
+      dbQuery(supabaseClient.from("transactions").select("*").order("transaction_date",{ascending:false}).limit(1000)),
+      dbQuery(supabaseClient.from("saving_goals").select("*").order("created_at",{ascending:false})),
+      dbQuery(supabaseClient.from("budgets").select("*").eq("month",monthStart()).maybeSingle())
+    ]);
+    transactions=tx||[];goals=gs||[];currentBudget=bs||null;renderAll();
+  }catch(err){toast("Could not load account data: "+err.message)}
+}
 function totals(){
-  const income=state.transactions.filter(t=>t.type==="income").reduce((a,t)=>a+Number(t.amount),0);
-  const expense=state.transactions.filter(t=>t.type==="expense").reduce((a,t)=>a+Number(t.amount),0);
+  const income=transactions.filter(t=>t.type==="income").reduce((a,t)=>a+Number(t.amount),0);
+  const expense=transactions.filter(t=>t.type==="expense").reduce((a,t)=>a+Number(t.amount),0);
   return {income,expense,balance:income-expense,rate:income?Math.round((income-expense)/income*100):0};
 }
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function toast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200)}
-function showView(view){
-  document.querySelectorAll(".page-view").forEach(x=>x.classList.toggle("active",x.id==="view-"+view));
-  document.querySelectorAll(".nav-link[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===view));
-  const names={dashboard:"Dashboard",transactions:"Transactions",budgets:"Budgets",goals:"Saving goals",assistant:"AI assistant",learn:"Money basics"};
-  document.getElementById("crumbCurrent").textContent=names[view]||"Dashboard";
-  document.getElementById("sidebar").classList.remove("open");
-  if(view==="assistant")renderSnapshot();
+function currentMonthExpenses(){
+  return transactions.filter(t=>t.type==="expense"&&String(t.transaction_date).slice(0,7)===today().slice(0,7)).reduce((a,t)=>a+Number(t.amount),0);
 }
-function categoryTotals(){
-  const out={};state.transactions.filter(t=>t.type==="expense").forEach(t=>out[t.category]=(out[t.category]||0)+Number(t.amount));
-  return Object.entries(out).sort((a,b)=>b[1]-a[1]);
+function categories(){
+  const map={};transactions.filter(t=>t.type==="expense").forEach(t=>map[t.category]=(map[t.category]||0)+Number(t.amount));
+  return Object.entries(map).sort((a,b)=>b[1]-a[1]);
 }
+function renderAll(){renderDashboard();renderTransactions("recentTransactions",true);renderTransactions("allTransactions");renderBudget();renderGoals();renderSnapshot()}
 function renderDashboard(){
-  const t=totals();
-  document.getElementById("balanceValue").textContent=money(t.balance);
-  document.getElementById("incomeValue").textContent=money(t.income);
-  document.getElementById("expenseValue").textContent=money(t.expense);
-  document.getElementById("savingRate").textContent=t.rate+"%";
-  document.getElementById("donutTotal").textContent=money(t.expense);
-  const cats=categoryTotals(), sum=cats.reduce((a,x)=>a+x[1],0);
-  let angle=0;const stops=cats.map((x,i)=>{const start=angle;angle+=sum?x[1]/sum*100:0;return `${COLORS[i%COLORS.length]} ${start}% ${angle}%`});
-  document.getElementById("donut").style.background=cats.length?`conic-gradient(${stops.join(",")})`:"conic-gradient(#e9eef7 0 100%)";
-  document.getElementById("categoryLegend").innerHTML=cats.length?cats.slice(0,5).map((x,i)=>`<div class="legend-item"><span class="legend-dot" style="background:${COLORS[i%COLORS.length]}"></span>${esc(x[0])}<b>${money(x[1])}</b></div>`).join(""):'<div class="empty-note">Add expenses to see your breakdown.</div>';
-  renderBudget();
-  renderTransactions("recentTransactions",true);
-  renderInsights();
-  renderSnapshot();
+  const t=totals();$("balanceValue").textContent=money(t.balance);$("incomeValue").textContent=money(t.income);$("expenseValue").textContent=money(t.expense);$("savingRate").textContent=t.rate+"%";$("donutTotal").textContent=money(t.expense);
+  const cats=categories(),sum=cats.reduce((a,x)=>a+x[1],0);let angle=0;
+  const stops=cats.map((x,i)=>{const s=angle;angle+=sum?x[1]/sum*100:0;return `${palette[i%palette.length]} ${s}% ${angle}%`});
+  $("donut").style.background=cats.length?`conic-gradient(${stops.join(",")})`:"conic-gradient(#e9eef7 0 100%)";
+  $("categoryLegend").innerHTML=cats.length?cats.slice(0,7).map((x,i)=>`<div class="legend-item"><span class="legend-dot" style="background:${palette[i%palette.length]}"></span>${escapeHtml(x[0])}<b>${money(x[1])}</b></div>`).join(""):'<p class="empty">No expenses recorded yet.</p>';
+  const insights=[];
+  if(!transactions.length)insights.push(["＋","Start with your first entry","Add income or expenses to see your financial overview."]);
+  else{
+    const top=cats[0];if(top)insights.push(["◉","Largest expense category",`${top[0]} is your highest recorded category at ${money(top[1])}.`]);
+    insights.push(["↗","Your current balance",`Your recorded income minus expenses is ${money(t.balance)}.`]);
+    insights.push(["◎","Build a clear habit","Review your entries regularly and set a realistic budget."]);
+  }
+  $("insights").innerHTML=insights.map(x=>`<div class="insight-row"><span class="insight-icon">${x[0]}</span><div><b>${x[1]}</b><p>${x[2]}</p></div></div>`).join("");
 }
-function renderBudget(){
-  const spent=state.transactions.filter(t=>t.type==="expense"&&monthKey(t.date)===monthKey(today())).reduce((a,t)=>a+Number(t.amount),0);
-  const limit=Number(state.budget||0), pct=limit?Math.round(spent/limit*100):0, remaining=limit-spent;
-  document.getElementById("budgetSpent").textContent=money(spent);
-  document.getElementById("budgetLimitText").textContent="of "+money(limit);
-  document.getElementById("budgetProgress").style.width=Math.min(100,pct)+"%";
-  document.getElementById("budgetProgress").style.background=pct>100?"#e36c6c":"#3975e8";
-  document.getElementById("budgetUsed").textContent=pct+"% used";
-  document.getElementById("budgetRemaining").textContent=remaining>=0?money(remaining)+" left":money(Math.abs(remaining))+" over";
-  document.getElementById("budgetInsight").textContent=pct>100?"Your recorded spending is above this month's budget. Review categories and adjust your plan.":pct>80?"You're getting close to your budget limit. Check your remaining plans.":"Your recorded spending is within your current budget.";
-  document.getElementById("budgetInput").value=limit;
-  document.getElementById("budgetPageSpent").textContent=money(spent);
-  document.getElementById("budgetPageLimit").textContent="of "+money(limit);
-  document.getElementById("budgetPageProgress").style.width=Math.min(100,pct)+"%";
-  document.getElementById("budgetPageMessage").textContent=pct>100?"You are above your planned limit. Consider reviewing your spending.":`${pct}% of your monthly budget has been used.`;
-}
-function txRow(t){
+function txMarkup(t,withActions=false){
   const icon=t.type==="income"?"↙":({"Food":"♧","Transport":"↗","Education":"▤","Shopping":"◇","Bills":"▣","Health":"＋","Entertainment":"♫"}[t.category]||"•");
-  return `<div class="transaction-row"><div class="tx-icon">${icon}</div><div class="tx-main"><strong>${esc(t.title)}</strong><small>${esc(t.category)} · ${esc(t.date)}</small></div><div class="tx-amount ${t.type}">${t.type==="income"?"+":"−"}${money(t.amount)}</div></div>`;
+  return `<div class="transaction-row"><div class="tx-icon">${icon}</div><div class="tx-info"><b>${escapeHtml(t.title)}</b><small>${escapeHtml(t.category)} · ${escapeHtml(t.transaction_date)}</small></div><div class="tx-value ${t.type}">${t.type==="income"?"+":"−"}${money(t.amount)}</div>${withActions?`<div class="tx-actions"><button data-edit-tx="${t.id}">Edit</button><button data-delete-tx="${t.id}">Delete</button></div>`:""}</div>`;
 }
 function renderTransactions(target,recent=false){
-  const el=document.getElementById(target);if(!el)return;
-  let list=[...state.transactions].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const el=$(target);if(!el)return;let list=[...transactions];
   if(target==="allTransactions"){
-    const q=(document.getElementById("transactionSearch")?.value||"").toLowerCase();
-    const f=document.getElementById("typeFilter")?.value||"all";
-    list=list.filter(t=>(f==="all"||t.type===f)&&(`${t.title} ${t.category}`.toLowerCase().includes(q)));
+    const q=($("searchTransactions").value||"").toLowerCase(),f=$("filterType").value;
+    list=list.filter(t=>(f==="all"||t.type===f)&&(`${t.title} ${t.category} ${t.notes||""}`.toLowerCase().includes(q)));
   }
   if(recent)list=list.slice(0,5);
-  el.innerHTML=list.length?list.map(txRow).join():'<div class="empty-state">No transactions yet. Add your first entry to get started.</div>';
+  el.innerHTML=list.length?list.map(t=>txMarkup(t,!recent)).join(""):'<p class="empty">No transactions yet. Add your first entry to get started.</p>';
+  el.querySelectorAll("[data-edit-tx]").forEach(b=>b.addEventListener("click",()=>editTransaction(b.dataset.editTx)));
+  el.querySelectorAll("[data-delete-tx]").forEach(b=>b.addEventListener("click",()=>deleteTransaction(b.dataset.deleteTx)));
 }
-function renderInsights(){
-  const t=totals(),cats=categoryTotals(),top=cats[0];
-  const items=[];
-  if(t.income===0)items.push(["＋","Add your income","Record money received to get a more useful overview."]);
-  else items.push(["↗","Your savings snapshot",`Your recorded balance is ${money(t.balance)}. This is income minus expenses entered here.`]);
-  if(top)items.push(["◉","Largest expense category",`${top[0]} is your highest recorded expense category at ${money(top[1])}.`]);
-  if(t.rate<0)items.push(["!","Expenses exceed income","Your recorded expenses are higher than income. Review the entries and your budget."]);
-  else if(t.rate>=20)items.push(["✦","Positive balance","Your current recorded savings rate is ${t.rate}%. Keep reviewing your plan regularly."]);
-  else items.push(["◎","Try a small goal","Choose a realistic amount to set aside regularly, when essentials are covered."]);
-  document.getElementById("insightsList").innerHTML=items.slice(0,3).map(x=>`<div class="insight-item"><span class="insight-icon">${x[0]}</span><div><strong>${x[1]}</strong><p>${x[2]}</p></div></div>`).join("");
+function renderBudget(){
+  const spent=currentMonthExpenses(),limit=Number(currentBudget?.amount||0),pct=limit?Math.round(spent/limit*100):0,remaining=limit-spent;
+  $("budgetMonthLabel").textContent=new Date().toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+  $("budgetSpent").textContent=money(spent);$("budgetLimit").textContent=limit?`of ${money(limit)}`:"No budget set";
+  $("budgetBar").style.width=Math.min(100,pct)+"%";$("budgetBar").style.background=pct>100?"#d96767":"var(--blue)";
+  $("budgetPercent").textContent=pct+"% used";$("budgetLeft").textContent=limit?(remaining>=0?money(remaining)+" left":money(-remaining)+" over"):"Set a budget";
+  $("budgetAdvice").textContent=!limit?"Set a monthly budget to begin tracking your spending.":pct>100?"Recorded expenses are above your budget. Review your entries and adjust your plan.":pct>80?"You are approaching your budget limit. Check your remaining planned expenses.":"Your recorded expenses are within your current budget.";
+  $("budgetInput").value=limit||"";
+  $("budgetPageSpent").textContent=money(spent);$("budgetPageLimit").textContent=limit?`of ${money(limit)}`:"No monthly budget set";
+  $("budgetPageBar").style.width=Math.min(100,pct)+"%";$("budgetPageAdvice").textContent=$("budgetAdvice").textContent;
 }
-function renderSnapshot(){const t=totals();["aiIncome","aiExpense","aiBalance"].forEach((id,i)=>document.getElementById(id).textContent=money([t.income,t.expense,t.balance][i]));}
-function renderAll(){
-  renderDashboard();renderTransactions("allTransactions");renderGoals();
-}
-function openModal(id){document.getElementById(id).classList.add("open")}
-function closeModal(id){document.getElementById(id).classList.remove("open")}
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
-document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
-document.getElementById("mobileMenu").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
-document.getElementById("quickAdd").addEventListener("click",()=>openModal("transactionModal"));
-document.getElementById("addTransactionPage").addEventListener("click",()=>openModal("transactionModal"));
-document.getElementById("addGoal").addEventListener("click",()=>openModal("goalModal"));
-document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeModal(b.dataset.close)));
-document.querySelectorAll(".modal-backdrop").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open")}));
-document.getElementById("entryDate").value=today();
-document.getElementById("transactionForm").addEventListener("submit",e=>{
-  e.preventDefault();
-  const amount=Number(document.getElementById("entryAmount").value);
-  if(!Number.isFinite(amount)||amount<=0)return toast("Enter a valid amount.");
-  state.transactions.push({id:Date.now(),title:document.getElementById("entryTitle").value.trim(),amount,type:document.querySelector('input[name="entryType"]:checked').value,category:document.getElementById("entryCategory").value,date:document.getElementById("entryDate").value});
-  save();e.target.reset();document.getElementById("entryDate").value=today();closeModal("transactionModal");renderAll();toast("Transaction added.");
-});
-document.getElementById("budgetForm").addEventListener("submit",e=>{
-  e.preventDefault();const n=Number(document.getElementById("budgetInput").value);if(n<=0)return toast("Enter a valid budget.");
-  state.budget=n;save();renderAll();toast("Monthly budget updated.");
-});
-document.getElementById("transactionSearch").addEventListener("input",()=>renderTransactions("allTransactions"));
-document.getElementById("typeFilter").addEventListener("change",()=>renderTransactions("allTransactions"));
 function renderGoals(){
-  const el=document.getElementById("goalsGrid");
-  el.innerHTML=state.goals.length?state.goals.map(g=>{
-    const pct=Math.min(100,Math.round(g.saved/g.target*100));
-    return `<article class="goal-card"><h3>${esc(g.name)}</h3><div class="goal-figures"><strong>${money(g.saved)}</strong><span>of ${money(g.target)}</span></div><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div><div class="goal-foot"><span>${pct}% complete</span><span>${money(Math.max(0,g.target-g.saved))} to go</span></div><div class="goal-actions"><button class="small-btn" data-add-saving="${g.id}">＋ Add saving</button><button class="small-btn" data-delete-goal="${g.id}">Delete</button></div></article>`;
-  }).join(""):'<div class="panel empty-state">No goals yet. Create a saving goal to get started.</div>';
-  el.querySelectorAll("[data-add-saving]").forEach(b=>b.addEventListener("click",()=>addGoalSaving(Number(b.dataset.addSaving))));
-  el.querySelectorAll("[data-delete-goal]").forEach(b=>b.addEventListener("click",()=>{state.goals=state.goals.filter(g=>g.id!==Number(b.dataset.deleteGoal));save();renderGoals();toast("Goal removed.")}));
+  $("goalsGrid").innerHTML=goals.length?goals.map(g=>{
+    const pct=Math.min(100,Math.round(Number(g.current_amount)/Number(g.target_amount)*100));
+    return `<article class="goal-card"><h3>${escapeHtml(g.name)}</h3><div class="goal-figures"><b>${money(g.current_amount)}</b><span>of ${money(g.target_amount)}</span></div><div class="progress"><span style="width:${pct}%"></span></div><div class="goal-meta"><span>${pct}% complete</span><span>${money(Math.max(0,g.target_amount-g.current_amount))} remaining</span></div><div class="goal-actions"><button data-edit-goal="${g.id}">Edit progress</button><button data-delete-goal="${g.id}">Delete</button></div></article>`;
+  }).join(""):'<p class="empty">No saving goals yet. Create your first goal.</p>';
+  $("goalsGrid").querySelectorAll("[data-edit-goal]").forEach(b=>b.addEventListener("click",()=>editGoal(b.dataset.editGoal)));
+  $("goalsGrid").querySelectorAll("[data-delete-goal]").forEach(b=>b.addEventListener("click",()=>deleteGoal(b.dataset.deleteGoal)));
 }
-function addGoalSaving(id){
-  const g=state.goals.find(x=>x.id===id);if(!g)return;
-  const raw=prompt(`How much would you like to add to "${g.name}"? (₹)`);
-  if(raw===null)return;const n=Number(raw);if(!Number.isFinite(n)||n<=0)return toast("Enter a valid amount.");
-  g.saved=Math.min(g.target,g.saved+n);save();renderGoals();toast("Goal progress updated.");
+function renderSnapshot(){const t=totals();$("aiIncome").textContent=money(t.income);$("aiExpense").textContent=money(t.expense);$("aiBalance").textContent=money(t.balance)}
+function showView(view){
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));
+  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+  const names={dashboard:"Dashboard",transactions:"Transactions",budgets:"Budgets",goals:"Saving goals",assistant:"AI assistant",learn:"Money basics"};
+  $("currentPage").textContent=names[view]||"Dashboard";$("sidebar").classList.remove("open");
 }
-document.getElementById("goalForm").addEventListener("submit",e=>{
-  e.preventDefault();const target=Number(document.getElementById("goalTarget").value),saved=Number(document.getElementById("goalSaved").value);
-  if(target<=0||saved<0)return toast("Check the amounts.");
-  state.goals.push({id:Date.now(),name:document.getElementById("goalName").value.trim(),target,saved:Math.min(saved,target)});
-  save();e.target.reset();closeModal("goalModal");renderGoals();toast("Saving goal created.");
+document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
+$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
+$("searchTransactions").addEventListener("input",()=>renderTransactions("allTransactions"));
+$("filterType").addEventListener("change",()=>renderTransactions("allTransactions"));
+
+function openModal(id){$(id).classList.add("open")}
+function closeModal(id){$(id).classList.remove("open")}
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeModal(b.dataset.close)));
+document.querySelectorAll(".modal-wrap").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open")}));
+function openTransactionForm(t=null){
+  $("transactionForm").reset();$("transactionId").value=t?.id||"";
+  $("transactionModalTitle").textContent=t?"Edit transaction":"Add transaction";
+  $("transactionTitle").value=t?.title||"";$("transactionAmount").value=t?.amount||"";
+  $("transactionCategory").value=t?.category||"Other";$("transactionDate").value=t?.transaction_date||today();
+  $("transactionNotes").value=t?.notes||"";
+  document.querySelector(`input[name="transactionType"][value="${t?.type||"expense"}"]`).checked=true;
+  openModal("transactionModal");
+}
+$("quickAdd").addEventListener("click",()=>openTransactionForm());
+$("addTransactionBtn").addEventListener("click",()=>openTransactionForm());
+async function editTransaction(id){const t=transactions.find(x=>x.id===id);if(t)openTransactionForm(t)}
+async function deleteTransaction(id){
+  if(!confirm("Delete this transaction?"))return;
+  const {error}=await supabaseClient.from("transactions").delete().eq("id",id);
+  if(error)return toast(error.message);transactions=transactions.filter(t=>t.id!==id);renderAll();toast("Transaction deleted.");
+}
+$("transactionForm").addEventListener("submit",async e=>{
+  e.preventDefault();const id=$("transactionId").value;
+  const payload={user_id:user.id,title:$("transactionTitle").value.trim(),amount:Number($("transactionAmount").value),type:document.querySelector('input[name="transactionType"]:checked').value,category:$("transactionCategory").value,transaction_date:$("transactionDate").value,notes:$("transactionNotes").value.trim()||null};
+  if(!payload.title||!Number.isFinite(payload.amount)||payload.amount<=0)return toast("Enter a valid title and amount.");
+  const query=id?supabaseClient.from("transactions").update(payload).eq("id",id).select().single():supabaseClient.from("transactions").insert(payload).select().single();
+  const {data,error}=await query;if(error)return toast(error.message);
+  if(id)transactions=transactions.map(t=>t.id===id?data:t);else transactions.unshift(data);
+  closeModal("transactionModal");renderAll();toast(id?"Transaction updated.":"Transaction saved.");
 });
-function addMessage(text,who){const box=document.getElementById("chatMessages"),div=document.createElement("div");div.className="chat-bubble "+(who==="user"?"user-bubble":"bot-bubble");div.textContent=text;box.appendChild(div);box.scrollTop=box.scrollHeight;}
-async function askAssistant(message){
-  if(!message.trim())return;
-  addMessage(message,"user");
-  const input=document.getElementById("chatInput");input.value="";
-  const wait=document.createElement("div");wait.className="chat-bubble bot-bubble";wait.textContent="Thinking…";document.getElementById("chatMessages").appendChild(wait);
-  const t=totals(),summary={income:t.income,expense:t.expense,balance:t.balance,savingsRate:t.rate,categories:Object.fromEntries(categoryTotals())};
-  try{
-    const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,summary})});
-    const data=await response.json();wait.remove();addMessage(data.reply||"I couldn't prepare a response just now. Please try again.", "bot");
-    if(data.mode==="offline")toast("Offline assistant mode");
-  }catch{
-    wait.remove();addMessage("I can still help with a simple budgeting tip: record your income and expenses regularly, then review the categories before making a spending plan.","bot");
-  }
+
+$("budgetForm").addEventListener("submit",async e=>{
+  e.preventDefault();const amount=Number($("budgetInput").value);if(!Number.isFinite(amount)||amount<=0)return toast("Enter a valid budget amount.");
+  const payload={user_id:user.id,month:monthStart(),amount};
+  const query=currentBudget?supabaseClient.from("budgets").update({amount}).eq("id",currentBudget.id).select().single():supabaseClient.from("budgets").insert(payload).select().single();
+  const {data,error}=await query;if(error)return toast(error.message);currentBudget=data;renderBudget();toast("Monthly budget saved.");
+});
+
+$("newGoalBtn").addEventListener("click",()=>openGoalForm());
+function openGoalForm(g=null){
+  $("goalForm").reset();$("goalId").value=g?.id||"";$("goalModalTitle").textContent=g?"Edit saving goal":"Create saving goal";
+  $("goalName").value=g?.name||"";$("goalTarget").value=g?.target_amount||"";$("goalCurrent").value=g?.current_amount||0;$("goalDate").value=g?.target_date||"";openModal("goalModal");
 }
-document.getElementById("chatForm").addEventListener("submit",e=>{e.preventDefault();askAssistant(document.getElementById("chatInput").value)});
-document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>askAssistant(b.dataset.prompt)));
-renderAll();
+function editGoal(id){const g=goals.find(x=>x.id===id);if(g)openGoalForm(g)}
+async function deleteGoal(id){
+  if(!confirm("Delete this saving goal?"))return;
+  const {error}=await supabaseClient.from("saving_goals").delete().eq("id",id);if(error)return toast(error.message);
+  goals=goals.filter(g=>g.id!==id);renderGoals();toast("Saving goal deleted.");
+}
+$("goalForm").addEventListener("submit",async e=>{
+  e.preventDefault();const id=$("goalId").value,target=Number($("goalTarget").value),current=Number($("goalCurrent").value);
+  if(target<=0||current<0||current>target)return toast("Saved amount must be between zero and the target.");
+  const payload={user_id:user.id,name:$("goalName").value.trim(),target_amount:target,current_amount:current,target_date:$("goalDate").value||null};
+  const query=id?supabaseClient.from("saving_goals").update(payload).eq("id",id).select().single():supabaseClient.from("saving_goals").insert(payload).select().single();
+  const {data,error}=await query;if(error)return toast(error.message);
+  if(id)goals=goals.map(g=>g.id===id?data:g);else goals.unshift(data);
+  closeModal("goalModal");renderGoals();toast("Saving goal saved.");
+});
+
+function addChat(text,who){const div=document.createElement("div");div.className="bubble "+who;div.textContent=text;$("chatMessages").appendChild(div);$("chatMessages").scrollTop=$("chatMessages").scrollHeight}
+async function askAI(message){
+  if(!message.trim())return;addChat(message,"user");$("chatInput").value="";
+  const wait=document.createElement("div");wait.className="bubble bot";wait.textContent="Preparing your answer…";$("chatMessages").appendChild(wait);
+  try{
+    const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${session.access_token}`},body:JSON.stringify({message})});
+    const data=await response.json();wait.remove();if(!response.ok)throw new Error(data.error||"AI service unavailable.");addChat(data.reply,"bot");
+  }catch(err){wait.remove();addChat(err.message,"bot")}
+}
+$("chatForm").addEventListener("submit",e=>{e.preventDefault();askAI($("chatInput").value)});
+document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>askAI(b.dataset.prompt)));
+$("transactionDate").value=today();
+boot();
