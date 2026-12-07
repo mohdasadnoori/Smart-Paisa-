@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7faff">
+  <title>SmartPaisa AI — Spend Smart. Save Better.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="SmartPaisa home">
+        <span class="brand-mark">₹</span>
+        <span>Smart<span class="brand-blue">Paisa</span><small>AI MONEY MANAGER</small></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="side-nav">
+        <button class="nav-link active" data-view="dashboard"><span>▦</span> Dashboard</button>
+        <button class="nav-link" data-view="transactions"><span>↕</span> Transactions</button>
+        <button class="nav-link" data-view="budgets"><span>◷</span> Budgets</button>
+        <button class="nav-link" data-view="goals"><span>◎</span> Saving goals</button>
+        <button class="nav-link" data-view="assistant"><span>✧</span> AI assistant <i>NEW</i></button>
+      </nav>
+      <div class="nav-label learn-label">LEARN</div>
+      <button class="nav-link" data-view="learn"><span>▤</span> Money basics</button>
+      <div class="sidebar-bottom">
+        <div class="tip-card">
+          <div class="tip-icon">✦</div>
+          <strong>Small steps matter.</strong>
+          <p>Good money habits begin with understanding where your money goes.</p>
+        </div>
+        <div class="demo-label"><span></span> Public demo mode</div>
+        <small class="side-foot">SmartPaisa AI · Educational project</small>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+        <div class="crumb">Workspace <span>/</span> <b id="crumbCurrent">Dashboard</b></div>
+        <div class="top-actions">
+          <span class="demo-pill"><span></span> Demo mode</span>
+          <button class="avatar" title="Public demo">SP</button>
+        </div>
+      </header>
+
+      <section class="page-view active" id="view-dashboard">
+        <div class="welcome-row">
+          <div><div class="eyebrow">MONDAY, YOUR MONEY CHECK-IN</div><h1>Good day! <span class="wave">✦</span></h1><p class="muted">Here’s a clear picture of your money today.</p></div>
+          <button class="btn btn-primary" id="quickAdd">＋ Add transaction</button>
+        </div>
+
+        <div class="summary-grid">
+          <article class="metric-card balance-card">
+            <div class="metric-top"><span>Total balance</span><span class="metric-icon blue-icon">₹</span></div>
+            <div class="metric-value" id="balanceValue">₹0</div>
+            <div class="metric-foot"><span class="dot blue-dot"></span> Income minus expenses</div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span>Total income</span><span class="metric-icon green-icon">↙</span></div>
+            <div class="metric-value" id="incomeValue">₹0</div>
+            <div class="metric-foot positive">↑ Money received</div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span>Total expenses</span><span class="metric-icon orange-icon">↗</span></div>
+            <div class="metric-value" id="expenseValue">₹0</div>
+            <div class="metric-foot">Money spent</div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span>Savings rate</span><span class="metric-icon purple-icon">％</span></div>
+            <div class="metric-value" id="savingRate">0%</div>
+            <div class="metric-foot">Of recorded income</div>
+          </article>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="panel spending-panel">
+            <div class="panel-heading"><div><h2>Spending overview</h2><p class="muted">Where your money is going</p></div><span class="select-like">All time⌄</span></div>
+            <div class="spending-content">
+              <div class="donut-wrap"><div class="donut" id="donut"><div class="donut-center"><strong id="donutTotal">₹0</strong><span>Total spent</span></div></div></div>
+              <div class="legend" id="categoryLegend"><div class="empty-note">Add expenses to see your breakdown.</div></div>
+            </div>
+          </article>
+          <article class="panel budget-panel">
+            <div class="panel-heading"><div><h2>Monthly budget</h2><p class="muted">Keep your spending on track</p></div><button class="text-btn" data-go="budgets">Manage →</button></div>
+            <div class="budget-amount"><strong id="budgetSpent">₹0</strong><span id="budgetLimitText">of ₹10,000</span></div>
+            <div class="progress-track"><div class="progress-fill" id="budgetProgress"></div></div>
+            <div class="budget-meta"><span id="budgetUsed">0% used</span><span id="budgetRemaining">₹10,000 left</span></div>
+            <div class="budget-note"><span>✦</span><p id="budgetInsight">Set a budget that works for your needs.</p></div>
+          </article>
+        </div>
+
+        <div class="dashboard-grid lower-grid">
+          <article class="panel transactions-panel">
+            <div class="panel-heading"><div><h2>Recent transactions</h2><p class="muted">Your latest money activity</p></div><button class="text-btn" data-go="transactions">View all →</button></div>
+            <div id="recentTransactions" class="transaction-list"></div>
+          </article>
+          <article class="panel insight-panel">
+            <div class="panel-heading"><div><h2>Smart insights</h2><p class="muted">A little clarity goes a long way</p></div><span class="sparkle">✧</span></div>
+            <div id="insightsList" class="insights-list"></div>
+            <button class="btn btn-soft full-btn" data-go="assistant">Ask SmartPaisa AI <span>→</span></button>
+          </article>
+        </div>
+        <div class="disclaimer">For learning and budgeting awareness only. Not financial, investment, tax or lending advice.</div>
+      </section>
+
+      <section class="page-view" id="view-transactions">
+        <div class="page-title-row"><div><div class="eyebrow">YOUR MONEY ACTIVITY</div><h1>Transactions</h1><p class="muted">Keep track of money coming in and going out.</p></div><button class="btn btn-primary" id="addTransactionPage">＋ Add transaction</button></div>
+        <article class="panel">
+          <div class="filter-row"><input id="transactionSearch" class="search-input" placeholder="⌕  Search transactions"><select id="typeFilter"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select></div>
+          <div id="allTransactions" class="transaction-list"></div>
+        </article>
+      </section>
+
+      <section class="page-view" id="view-budgets">
+        <div class="page-title-row"><div><div class="eyebrow">PLAN WITH PURPOSE</div><h1>Monthly budget</h1><p class="muted">Give every rupee a thoughtful plan.</p></div></div>
+        <div class="two-col">
+          <article class="panel">
+            <h2>Your budget</h2><p class="muted">Set a monthly spending limit.</p>
+            <form id="budgetForm" class="stack-form"><label>Monthly budget limit (₹)<input type="number" min="1" step="1" id="budgetInput" required></label><button class="btn btn-primary" type="submit">Save budget</button></form>
+            <div class="big-progress"><div class="budget-amount"><strong id="budgetPageSpent">₹0</strong><span id="budgetPageLimit">of ₹0</span></div><div class="progress-track"><div class="progress-fill" id="budgetPageProgress"></div></div><p class="muted" id="budgetPageMessage">Your budget summary will appear here.</p></div>
+          </article>
+          <article class="panel">
+            <h2>Simple budgeting tip</h2><p class="muted">A budget is a guide, not a punishment.</p>
+            <div class="learning-card"><span class="learn-number">01</span><div><strong>Start with essentials</strong><p>List needs such as food, transport, school or household essentials.</p></div></div>
+            <div class="learning-card"><span class="learn-number">02</span><div><strong>Plan flexible spending</strong><p>Set a realistic limit for optional purchases and entertainment.</p></div></div>
+            <div class="learning-card"><span class="learn-number">03</span><div><strong>Review and adjust</strong><p>Check your progress weekly and update your plan when needed.</p></div></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="page-view" id="view-goals">
+        <div class="page-title-row"><div><div class="eyebrow">SAVE FOR SOMETHING MEANINGFUL</div><h1>Saving goals</h1><p class="muted">Turn a big goal into smaller, manageable steps.</p></div><button class="btn btn-primary" id="addGoal">＋ New goal</button></div>
+        <div id="goalsGrid" class="goals-grid"></div>
+      </section>
+
+      <section class="page-view" id="view-assistant">
+        <div class="page-title-row"><div><div class="eyebrow">YOUR BUDGETING COMPANION</div><h1>AI Money Assistant <span class="ai-badge">✧ AI</span></h1><p class="muted">Ask questions about budgeting, saving and your recorded spending.</p></div></div>
+        <div class="assistant-layout">
+          <article class="panel chat-panel">
+            <div class="chat-head"><div class="bot-avatar">✧</div><div><strong>SmartPaisa Assistant</strong><small><span class="online-dot"></span> Ready to help</small></div><span class="privacy-tag">Private demo</span></div>
+            <div class="chat-messages" id="chatMessages"><div class="chat-bubble bot-bubble">Hello! I'm your SmartPaisa assistant. I can help you understand your spending, plan a budget and build healthy saving habits. What would you like to explore?</div></div>
+            <div class="suggestion-chips"><button data-prompt="How can I improve my saving habits?">How can I save better?</button><button data-prompt="Help me understand my expenses.">Understand my expenses</button><button data-prompt="How should I plan a monthly budget?">Plan a budget</button></div>
+            <form id="chatForm" class="chat-input-row"><input id="chatInput" placeholder="Ask SmartPaisa anything..." autocomplete="off"><button class="send-btn" type="submit" aria-label="Send">➤</button></form>
+            <div class="chat-disclaimer">AI responses are educational suggestions, not professional financial advice.</div>
+          </article>
+          <aside class="panel assistant-side"><h3>Your money snapshot</h3><p class="muted">Based on entries in this demo.</p><div class="snapshot-row"><span>Income</span><strong id="aiIncome">₹0</strong></div><div class="snapshot-row"><span>Expenses</span><strong id="aiExpense">₹0</strong></div><div class="snapshot-row"><span>Balance</span><strong id="aiBalance">₹0</strong></div><div class="assistant-tip"><b>Remember</b><p>Never share passwords, OTPs, card details or bank account credentials with a chatbot.</p></div></aside>
+        </div>
+      </section>
+
+      <section class="page-view" id="view-learn">
+        <div class="page-title-row"><div><div class="eyebrow">BUILD MONEY CONFIDENCE</div><h1>Money basics</h1><p class="muted">Simple concepts that can help you make informed everyday choices.</p></div></div>
+        <div class="learn-grid">
+          <article class="panel learn-card"><div class="learn-symbol">₹</div><h3>Needs vs. wants</h3><p>Needs are essentials. Wants are things you would like to have. Knowing the difference can help you prioritise spending.</p></article>
+          <article class="panel learn-card"><div class="learn-symbol">◷</div><h3>Build a budget</h3><p>Write down income, plan essential costs, set limits for flexible spending and review your budget regularly.</p></article>
+          <article class="panel learn-card"><div class="learn-symbol">◎</div><h3>Set a saving goal</h3><p>Choose a clear goal, decide a realistic target and track progress in small steps.</p></article>
+          <article class="panel learn-card"><div class="learn-symbol">↗</div><h3>Track expenses</h3><p>Recording purchases helps you understand patterns and make more thoughtful decisions.</p></article>
+          <article class="panel learn-card"><div class="learn-symbol">♧</div><h3>Plan for surprises</h3><p>When possible, keep some money aside for unexpected essential expenses.</p></article>
+          <article class="panel learn-card"><div class="learn-symbol">✓</div><h3>Stay safe online</h3><p>Never share an OTP, PIN, password or card details. Verify requests before sending money.</p></article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="transactionModal">
+    <div class="modal">
+      <div class="modal-head"><div><div class="eyebrow">UPDATE YOUR MONEY RECORD</div><h2>Add transaction</h2></div><button class="close-btn" data-close="transactionModal">×</button></div>
+      <form id="transactionForm" class="stack-form">
+        <div class="type-toggle"><label><input type="radio" name="entryType" value="expense" checked><span>Expense</span></label><label><input type="radio" name="entryType" value="income"><span>Income</span></label></div>
+        <label>Title<input id="entryTitle" maxlength="50" placeholder="e.g. Groceries" required></label>
+        <div class="form-row"><label>Amount (₹)<input id="entryAmount" type="number" min="1" step="0.01" placeholder="500" required></label><label>Category<select id="entryCategory"><option>Food</option><option>Transport</option><option>Education</option><option>Shopping</option><option>Bills</option><option>Health</option><option>Entertainment</option><option>Other</option></select></label></div>
+        <label>Date<input id="entryDate" type="date" required></label>
+        <div class="modal-actions"><button type="button" class="btn btn-outline" data-close="transactionModal">Cancel</button><button class="btn btn-primary" type="submit">Save transaction</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="goalModal">
+    <div class="modal">
+      <div class="modal-head"><div><div class="eyebrow">MAKE A PLAN</div><h2>Create saving goal</h2></div><button class="close-btn" data-close="goalModal">×</button></div>
+      <form id="goalForm" class="stack-form">
+        <label>Goal name<input id="goalName" maxlength="40" placeholder="e.g. New bicycle" required></label>
+        <div class="form-row"><label>Target amount (₹)<input id="goalTarget" type="number" min="1" required></label><label>Already saved (₹)<input id="goalSaved" type="number" min="0" value="0" required></label></div>
+        <div class="modal-actions"><button type="button" class="btn btn-outline" data-close="goalModal">Cancel</button><button class="btn btn-primary" type="submit">Create goal</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
