@@ -1,0 +1,15 @@
+{
+  "name": "smartpaisa-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartPaisa AI - personal money management exhibition project",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
